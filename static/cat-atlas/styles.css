@@ -61,19 +61,81 @@
 .section-heading h2{text-align:center}.heading-line{display:block;white-space:nowrap}
 .download-ticket h2{white-space:nowrap}
 @media(max-width:370px){.download-ticket h2{font-size:21px}}
-/* Independently positioned illustration pieces share a square composition. */
-.travel-composition{position:absolute;width:min(100%,540px);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);isolation:isolate}
-.travel-globe{position:absolute;width:78%;height:auto;right:4%;top:0;filter:drop-shadow(2px 6px 4px #503d2125)}
-.travel-card{position:absolute;left:0;top:12%;width:34%;padding:9px;background:#fff0d2;box-shadow:1px 4px 7px #503d2133;transform:rotate(-13deg)}
-.travel-card img{width:100%;aspect-ratio:1;object-fit:cover}.travel-card small{display:block;font:7px/2 Georgia,serif;text-align:center;color:#76502c}
-.travel-stamp{position:absolute;right:0;top:6%;background:#b94c30;color:#ffe6b3;border:6px dashed #f4dfb5;padding:6px 15px;font-size:48px;transform:rotate(17deg)}
-.travel-camera{position:absolute;right:9%;bottom:0;width:110px;height:75px;background:#454638;border:9px solid #cbb78f;border-radius:10px;box-shadow:2px 4px 5px #503d2133;color:#ddc9a1;font-size:27px;line-height:1}
-.travel-camera i{position:absolute;width:55px;height:55px;border:7px double #ddc9a1;border-radius:50%;background:#273d38;left:30px;top:1px}
-/* Painted transparent assets retain their natural proportions. */
-.travel-globe{width:80%;right:5%;top:0}
-.travel-card{padding:0;background:none;box-shadow:none;width:32%;aspect-ratio:.81;overflow:hidden;filter:drop-shadow(1px 4px 3px #503d2130)}
-.travel-card img{position:absolute;max-width:none;width:290%;height:100%;aspect-ratio:auto;object-fit:fill;top:0;left:-12%}
-.travel-card-florence{left:auto;right:0;top:52%;transform:rotate(15deg);width:31%}
-.travel-card-florence img{left:-178%}
-.travel-stamp{width:31%;height:auto;right:-2%;top:7%;border:0;padding:0;background:none;transform:rotate(13deg)}
-.travel-camera{width:34%;height:auto;right:10%;bottom:0;border:0;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(1px 4px 3px #503d2125)}
+/* The printed itinerary runs from Florence (left) to Beijing (right). Keep
+   the pair of pins and the polar bearings visible between the two cards. */
+.travel-composition {
+  position: absolute;
+  width: min(100%, 540px);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+  pointer-events: none;
+}
+.travel-composition::before {
+  content: "";
+  position: absolute;
+  inset: 88% 9% 0 22%;
+  background: radial-gradient(ellipse at 50% 50%, #4225154d, #57351a1f 46%, transparent 72%);
+}
+.travel-globe {
+  position: absolute;
+  width: 80%;
+  height: auto;
+  right: 5%;
+  top: 0;
+  filter: drop-shadow(2px 5px 3px #503d211f);
+}
+.travel-card {
+  position: absolute;
+  width: 30%;
+  aspect-ratio: .81;
+  overflow: hidden;
+  filter: drop-shadow(1px 4px 3px #503d2130);
+}
+.travel-card img {
+  position: absolute;
+  max-width: none;
+  width: 290%;
+  height: 100%;
+  top: 0;
+}
+.travel-card-florence { left: 0; top: 10%; transform: rotate(-13deg); }
+.travel-card-florence img { left: -178%; }
+.travel-card-beijing { right: 0; top: 52%; transform: rotate(14deg); }
+.travel-card-beijing img { left: -12%; }
+.travel-stamp {
+  position: absolute;
+  width: 28%;
+  height: auto;
+  right: -2%;
+  top: 4%;
+  transform: rotate(13deg);
+}
+.travel-camera {
+  position: absolute;
+  width: 36%;
+  height: auto;
+  right: 7%;
+  bottom: 0;
+  filter: drop-shadow(1px 4px 3px #503d2125);
+}
+@media (max-width: 519px) {
+  /* The previous negative top margin tucked the globe behind the ticket.
+     Recover that space in the masthead instead of cropping the artwork. */
+  .hero { padding-top: 19px; padding-bottom: 44px; }
+  .hero-brand { font-size: clamp(58px, 16vw, 78px); }
+  .post-lines { left: 2.25em; width: .95em; height: .54em; font-size: inherit; }
+  .game-name { margin-top: 12px; }
+  .hero h1 { margin-top: 16px; font-size: clamp(33px, 9.3vw, 39px); }
+  .hero-description { margin-top: 15px; }
+  .hero-download { margin-top: 17px; }
+  .hero-art { margin: 6px 0 0; }
+  .hero-route { width: 53%; bottom: -12px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* Make room for the corners of the rotated postcards at tablet widths. */
+  .hero .hero-art { margin-inline: -20px 0; }
+  .hero .pet-hero { width: min(66%, 320px); height: auto; aspect-ratio: 1; }
+}
