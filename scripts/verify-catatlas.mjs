@@ -70,8 +70,15 @@ const project = path.join(root,'cat-atlas');
 for (const file of ['index.html','en/index.html','config.js','app.js','styles.css','integration.css']) await requireFile(path.join(project,file),'Cat Atlas entry');
 const htmlFiles = ['index.html','en/index.html'].map(name=>path.join(project,name));
 const projectFiles = await walk(project);
-const artwork = ['globe-europe-oil.png','camera-oil.png','postcards-painted.png','stamp-painted.png'];
+const globeName = 'globe-atelier-v2.webp';
+const artwork = [globeName,'camera-oil.png','postcards-painted.png','stamp-painted.png'];
 for (const name of artwork) await requireFile(path.join(project,'assets','art',name),'Cat Atlas composition');
+
+const globeFile = path.join(project,'assets','art',globeName);
+if (checked.has(globeFile)) {
+  const size = webpSize(await fs.readFile(globeFile));
+  if (!size || size[0] !== 1200 || size[1] !== 1440) fail('Cat Atlas globe: missing or invalid 1200×1440 WebP');
+}
 
 const context = {window:{}};
 try { vm.runInNewContext(await fs.readFile(path.join(project,'config.js'),'utf8'),context,{timeout:1000,contextCodeGeneration:{strings:false,wasm:false}}); }
@@ -86,15 +93,29 @@ try {
 for (const file of htmlFiles) {
   let html;
   try { html = (await fs.readFile(file,'utf8')).replace(/<!--[\s\S]*?-->/g,''); } catch { continue; }
+  let globeImages = 0, globePreloads = 0;
+  const globeUrl = new URL('/'+relative(globeFile),origin).href;
+  const matchesGlobe = value => {
+    try { return new URL(decode(value || ''),new URL('/'+relative(file),origin)).href === globeUrl; }
+    catch { return false; }
+  };
   for (const match of html.matchAll(tags)) {
     const tag = match[1].toLowerCase();
     const attrs = attributes(match[2]);
+    if (tag === 'img' && (attrs.class || '').split(/\s+/).includes('travel-globe')) {
+      globeImages++;
+      if (!matchesGlobe(attrs.src) || attrs.width !== '1200' || attrs.height !== '1440') {
+        fail(`${relative(file)}: globe artwork or aspect ratio is out of date`);
+      }
+    }
+    if (tag === 'link' && attrs.rel === 'preload' && attrs.as === 'image' && matchesGlobe(attrs.href)) globePreloads++;
     if (attrs.src) await reference(attrs.src,file,`${relative(file)} ${tag}.src`);
     if (attrs.poster) await reference(attrs.poster,file,`${relative(file)} video.poster`);
     if (attrs.href) await reference(attrs.href,file,`${relative(file)} ${tag}.href`);
     if (attrs['xlink:href']) await reference(attrs['xlink:href'],file,`${relative(file)} SVG reference`);
     if (tag === 'meta' && ['og:image','twitter:image'].includes(attrs.property || attrs.name)) await reference(attrs.content,file,`${relative(file)} social image`);
   }
+  if (globeImages !== 1 || globePreloads !== 1) fail(`${relative(file)}: expected matching globe image and preload`);
   const links = [...html.matchAll(/<a\b((?:"[^"]*"|'[^']*'|[^'">])*)>([\s\S]*?)<\/a>/gi)].map(match=>({attrs:attributes(match[1]),body:match[2]})).filter(link=>Object.hasOwn(link.attrs,'data-download'));
   if (links.length !== 2) fail(`${relative(file)}: expected two no-JavaScript download links`);
   for (const link of links) {

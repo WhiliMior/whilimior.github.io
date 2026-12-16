@@ -44,6 +44,16 @@ test('Cat Atlas publication catches missing runtime/CSS assets and requires rend
   }
   const index=path.join(project,'index.html');
   const html=await fs.readFile(index,'utf8');
+  for (const [bad,re] of [
+    [html.replace('globe-atelier-v2.webp','globe-europe-oil.png'), /matching globe image and preload/],
+    [html.replace(/(class="travel-globe"[^>]*?)height="1440"/,'$1height="700"'), /globe artwork or aspect ratio/],
+  ]) {
+    assert.notEqual(bad,html);
+    await fs.writeFile(index,bad);
+    result=run();
+    assert.notEqual(result.status,0,'Stale globe art or proportions must stop publication');
+    assert.match(result.stderr,re);
+  }
   const broken=html.replace(/(<a\b[^>]*\bdata-download\b[^>]*\bhref=")[^"]+/, '$1https://github.com/WhiliMior/CatAtlas-Releases/releases/download/wrong/game.zip');
   assert.notEqual(broken,html,'Fixture contains a rendered download link');
   await fs.writeFile(index,broken);

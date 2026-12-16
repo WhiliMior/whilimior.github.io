@@ -165,11 +165,11 @@
 .single .content .cat-atlas-preview .cat-atlas-preview__globe{position:absolute;left:20%;top:0;right:auto;bottom:auto;width:72%;height:90%;max-width:none;object-fit:contain;z-index:0}
 .single .content .cat-atlas-preview .cat-atlas-preview__cat{left:0;bottom:0;width:43%;height:auto;max-height:none;z-index:4}
 .cat-atlas-preview__card{position:absolute;display:block;width:31%;aspect-ratio:.81;overflow:hidden;filter:drop-shadow(1px 3px 2px #503d2130);z-index:1}
-.cat-atlas-preview__card--beijing{left:4%;top:12%;transform:rotate(-14deg)}
-.cat-atlas-preview__card--florence{right:0;top:49%;transform:rotate(13deg);z-index:2}
+.cat-atlas-preview__card--florence{left:3%;top:10%;transform:rotate(-13deg)}
+.cat-atlas-preview__card--beijing{right:0;top:53%;transform:rotate(13deg);z-index:2}
 .single .content .cat-atlas-preview .cat-atlas-preview__card img{left:-12%;top:0;width:290%;height:100%;max-width:none;object-fit:fill}
 .single .content .cat-atlas-preview .cat-atlas-preview__card--florence img{left:-178%}
-.single .content .cat-atlas-preview .cat-atlas-preview__stamp{right:0;top:4%;width:30%;height:auto;transform:rotate(12deg);z-index:3}
-.single .content .cat-atlas-preview .cat-atlas-preview__camera{right:13%;bottom:0;width:36%;height:auto;z-index:5}
+.single .content .cat-atlas-preview .cat-atlas-preview__stamp{right:0;top:4%;width:27%;height:auto;transform:rotate(12deg);z-index:3}
+.single .content .cat-atlas-preview .cat-atlas-preview__camera{right:7%;bottom:0;width:36%;height:auto;z-index:5}
 @media(max-width:580px){.cat-atlas-preview__art{height:320px;padding:8px 22px 30px;margin-top:0}.cat-atlas-preview__scene{width:min(100%,282px)}}
 @media(max-width:360px){.cat-atlas-preview__art{height:290px}.cat-atlas-preview__scene{width:min(100%,252px)}}
