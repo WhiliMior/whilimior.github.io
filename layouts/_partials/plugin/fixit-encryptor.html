@@ -4,8 +4,9 @@
   {{- $passwordHash := "" -}}
   {{- if eq .Password "__fixit_prehashed__" -}}
     {{- $gate := .Page.Params.nativepassword -}}
-    {{- if or (ne .Page.RelPermalink "/zh-cn/notes/my-level-design-approch/") (not $gate) -}}
-      {{- errorf "The precomputed FixIt gate is restricted to the Chinese level-design note." -}}
+    {{- $routes := slice "/zh-cn/notes/my-level-design-approch/" "/notes/my-level-design-approch/" -}}
+    {{- if or (not (in $routes .Page.RelPermalink)) (not $gate) -}}
+      {{- errorf "The precomputed FixIt gate is restricted to the two translations of the level-design note." -}}
     {{- else -}}
       {{- $saltLen := int $gate.saltlength -}}
       {{- if or (ne $saltLen 3) (not (findRE "^[a-f0-9]{16}$" $gate.xxhash)) (not (findRE "^[a-f0-9]{61}$" $gate.digestsuffix)) -}}

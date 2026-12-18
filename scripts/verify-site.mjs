@@ -120,23 +120,31 @@ async function checkReference(raw, htmlFile, description) {
   if (!await exists(full)) record(`${relative(htmlFile)}: missing ${description}: ${relative(full)}`);
 }
 
-const notePath = 'zh-cn/notes/my-level-design-approch/index.html';
-let noteSummary = null;
-const noteSource = contentRoot && path.join(contentRoot, 'notes', 'MyLevelDesignApproch', 'index.zh-cn.md');
-let challenge = null;
-if (noteSource && await exists(noteSource)) {
-  const frontMatter = (await fs.readFile(noteSource, 'utf8')).split(/^---\s*$/m)[1] || '';
+const notes = new Map([
+  ['zh-cn/notes/my-level-design-approch/index.html', { language: 'zh-cn', opening: '当我需要设计一个全新的关卡时' }],
+  ['notes/my-level-design-approch/index.html', { language: 'en', opening: 'When I need to design a completely new level' }]
+]);
+for (const [url, note] of notes) {
+  const source = contentRoot && path.join(contentRoot, 'notes', 'MyLevelDesignApproch', `index.${note.language}.md`);
+  if (!source || !await exists(source)) continue;
+  note.source = await fs.readFile(source, 'utf8');
+  const frontMatter = note.source.split(/^---\s*$/m)[1] || '';
   if (/^password: "__fixit_prehashed__"\s*$/m.test(frontMatter)) {
-    challenge = {
+    note.challenge = {
       hash: frontMatter.match(/^  xxhash: "([\da-f]{16})"\s*$/m)?.[1],
       length: Number(frontMatter.match(/^  saltLength: (\d+)\s*$/m)?.[1]),
       suffix: frontMatter.match(/^  digestSuffix: "([\da-f]{61})"\s*$/m)?.[1]
     };
+  } else {
+    record(`${url}: expected the native password gate in front matter`);
   }
 }
 for (const file of files.filter(file => file.endsWith('.html'))) {
   let html = (await fs.readFile(file, 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
-  if (relative(file) === notePath && challenge) {
+  const publishedPath = relative(file);
+  const note = notes.get(publishedPath);
+  const challenge = note?.challenge;
+  if (challenge) {
     // This theme encodes the body in the DOM. Decode only in validation so the
     // normal slider, asset, gallery, script and CSS checks all still apply.
     const match = html.match(/<cipher-text\b([^>]*)>([A-Za-z0-9+/=]+)<\/cipher-text>/);
@@ -145,13 +153,13 @@ for (const file of files.filter(file => file.endsWith('.html'))) {
     if (!shell || !challenge.hash || challenge.length !== 3 || !challenge.suffix ||
         !match || attributes(match[1])['data-password'] !== challenge.hash ||
         match[2].slice(3, 64) !== challenge.suffix) {
-      record('Level-design note: missing or malformed native password gate');
+      record(`${publishedPath}: missing or malformed native password gate`);
     } else {
       const encoded = match[2].slice(0, 3) + match[2].slice(64);
       const decoded = Buffer.from(encoded, 'base64');
-      if (decoded.toString('base64') !== encoded) record('Level-design note: invalid native gate payload');
-      if (/<img-comparison-slider\b/i.test(html) || html.includes('当我需要设计一个全新的关卡时')) {
-        record('Level-design note: gated body appears in plaintext');
+      if (decoded.toString('base64') !== encoded) record(`${publishedPath}: invalid native gate payload`);
+      if (/<img-comparison-slider\b/i.test(html) || html.includes(note.opening)) {
+        record(`${publishedPath}: gated body appears in plaintext`);
       }
       html = html.replace(match[0], '') + decoded.toString('utf8');
     }
@@ -179,29 +187,25 @@ for (const file of files.filter(file => file.endsWith('.html'))) {
       await checkReference(attrs.href, file, 'stylesheet');
     }
   }
-  if (relative(file) === notePath) noteSummary = summary;
+  if (note) note.summary = summary;
 }
 
-if (contentRoot && await exists(path.join(contentRoot, 'notes', 'MyLevelDesignApproch', 'index.zh-cn.md')) && !noteSummary) {
-  record('Published level-design content is missing its Chinese article page');
-}
-if (noteSummary) {
-  let expected = 4;
-  let expectedGalleries = 13;
-  if (contentRoot) {
-    const source = path.join(contentRoot, 'notes', 'MyLevelDesignApproch', 'index.zh-cn.md');
-    if (await exists(source)) {
-      const markdown = await fs.readFile(source, 'utf8');
-      expected = [...markdown.matchAll(/\{\{<\s*image-compare\b/g)].length;
-      expectedGalleries = [...markdown.matchAll(/!\[[^\]]*\]\([^\n]+?\)|\{\{<\s*image\s/g)].length;
-    }
+for (const [url, note] of notes) {
+  const { source, summary } = note;
+  if (source && !summary) {
+    record(`${url}: level-design article page not published`);
+    continue;
   }
-  if (noteSummary.comparisons !== expected) record(`Level-design note: expected ${expected} comparison components, found ${noteSummary.comparisons}`);
-  if (noteSummary.compareImages !== expected * 2) record('Level-design note: a comparison image is missing');
-  if (noteSummary.galleries < expectedGalleries) record('Level-design note: ordinary images are missing gallery previews');
-  if (expected && !noteSummary.scripts.some(url => /\/lib\/img-comparison-slider\/index\.js(?:\?|$)/.test(url))) record('Level-design note: local comparison script is missing');
-  if (expected && !noteSummary.styles.some(url => /\/lib\/img-comparison-slider\/styles\.css(?:\?|$)/.test(url))) record('Level-design note: comparison base styles are missing');
-  if (expected && !noteSummary.styles.some(url => /\/css\/image-compare(?:\.[\da-f]+)?\.css(?:\?|$)/.test(url))) record('Level-design note: comparison layout styles are missing');
+  if (!summary || (!source && note.language !== 'zh-cn')) continue;
+  const expected = source ? [...source.matchAll(/\{\{<\s*image-compare\b/g)].length : 4;
+  const expectedGalleries = source
+    ? [...source.matchAll(/!\[[^\]]*\]\([^\n]+?\)|\{\{<\s*image\s/g)].length : 13;
+  if (summary.comparisons !== expected) record(`${url}: expected ${expected} comparison components, found ${summary.comparisons}`);
+  if (summary.compareImages !== expected * 2) record(`${url}: a comparison image is missing`);
+  if (summary.galleries < expectedGalleries) record(`${url}: ordinary images are missing gallery previews`);
+  if (expected && !summary.scripts.some(url => /\/lib\/img-comparison-slider\/index\.js(?:\?|$)/.test(url))) record(`${url}: local comparison script is missing`);
+  if (expected && !summary.styles.some(url => /\/lib\/img-comparison-slider\/styles\.css(?:\?|$)/.test(url))) record(`${url}: comparison base styles are missing`);
+  if (expected && !summary.styles.some(url => /\/css\/image-compare(?:\.[\da-f]+)?\.css(?:\?|$)/.test(url))) record(`${url}: comparison layout styles are missing`);
 }
 
 if (options.manifest) {
@@ -279,5 +283,5 @@ if (failures.length) {
   console.error(`Site verification failed (${failures.length} findings):\n${failures.map(message => `- ${message}`).join('\n')}`);
   process.exitCode = 1;
 } else {
-  console.log(`Site verified: ${files.length} files, ${imageReferences} image references, ${checked.size} unique local resources${noteSummary ? `, ${noteSummary.comparisons} comparisons` : ''}.`);
+  console.log(`Site verified: ${files.length} files, ${imageReferences} image references, ${checked.size} unique local resources${notes.size ? `, ${[...notes.values()].reduce((total, note) => total + (note.summary?.comparisons || 0), 0)} comparisons` : ''}.`);
 }
