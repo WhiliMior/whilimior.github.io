@@ -1,10 +1,9 @@
 name: Deploy verified static Pages output
 on:
   push:
-    branches: [main]
+    branches: [main, codex/static-pages-deploy]
     paths:
       - 'public/**'
-      - '.github/workflows/hugo.yaml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,11 +30,14 @@ jobs:
           test -s public/pagefind/pagefind.js
           test ! -e content && test ! -e static && test ! -e themes && test ! -e hugo.toml
           test -z "$(find public -type l -print -quit)"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: public
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: artifact
     environment:
