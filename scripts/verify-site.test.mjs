@@ -63,3 +63,51 @@ test('publication verification allows opted-out images only at their declared pa
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/differs from its processing manifest/);
 });
+
+test('the gated Chinese note still checks decrypted media and rejects a plaintext leak', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'blog-native-gate-'));
+  t.after(async () => {
+    assert.ok(path.basename(root).startsWith('blog-native-gate-'));
+    await fs.rm(root, { recursive:true, force:true });
+  });
+  const output = path.join(root, 'public');
+  const content = path.join(root, 'content');
+  const source = path.join(content, 'notes', 'MyLevelDesignApproch', 'index.zh-cn.md');
+  const target = path.join(output, 'zh-cn/notes/my-level-design-approch/index.html');
+  const challengeHash = 'c500b0c912b376d8';
+  const challengeSuffix = 'a'.repeat(61);
+  await fs.mkdir(path.dirname(source), { recursive:true });
+  await fs.mkdir(path.dirname(target), { recursive:true });
+  await fs.mkdir(path.join(output, 'en'), { recursive:true });
+  for (const language of ['', 'en', 'zh-cn']) await fs.writeFile(path.join(output, language, 'index.html'), '<html>ok</html>');
+  await fs.writeFile(source, [
+    '---', 'password: "__fixit_prehashed__"', 'nativePassword:',
+    '  xxhash: "' + challengeHash + '"', '  saltLength: 3', '  digestSuffix: "' + challengeSuffix + '"', '---'
+  ].join('\n') + '\n{{< image-compare >}}\n![ordinary](img.png)\n');
+  const assets = [
+    '/img.png', '/lib/img-comparison-slider/index.js',
+    '/lib/img-comparison-slider/styles.css', '/css/image-compare.css'
+  ];
+  for (const asset of assets) {
+    const file = path.join(output, asset.slice(1));
+    await fs.mkdir(path.dirname(file), { recursive:true });
+    await fs.writeFile(file, 'fixture');
+  }
+  const head = '<script src="/lib/img-comparison-slider/index.js"></script><link rel="stylesheet" href="/lib/img-comparison-slider/styles.css"><link rel="stylesheet" href="/css/image-compare.css">';
+  const body = '<img-comparison-slider><img slot="first" src="/img.png"><img slot="second" src="/img.png"></img-comparison-slider><a class="lightgallery" href="/img.png"><img src="/img.png"></a>';
+  const b64 = Buffer.from(body).toString('base64');
+  const encrypted = '<fixit-encryptor><input type=password><cipher-text data-password=' + challengeHash + '>' + b64.slice(0,3) + challengeSuffix + b64.slice(3) + '</cipher-text></fixit-encryptor>';
+  const check = html => fs.writeFile(target, html).then(() => spawnSync(process.execPath, [verifier, '--public', output, '--content', content], { encoding:'utf8' }));
+  const ok = await check(head + encrypted);
+  assert.equal(ok.status, 0, ok.stderr);
+  const wrong = await check(head + encrypted.replace(challengeHash, '1234567890abcdef'));
+  assert.notEqual(wrong.status, 0);
+  assert.match(wrong.stderr, /missing or malformed native password gate/);
+  const leaked = await check(head + encrypted + body);
+  assert.notEqual(leaked.status, 0);
+  assert.match(leaked.stderr, /gated body appears in plaintext/);
+  await fs.unlink(path.join(output, 'img.png'));
+  const missing = await check(head + encrypted);
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /missing image/);
+});

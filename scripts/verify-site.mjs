@@ -122,8 +122,40 @@ async function checkReference(raw, htmlFile, description) {
 
 const notePath = 'zh-cn/notes/my-level-design-approch/index.html';
 let noteSummary = null;
+const noteSource = contentRoot && path.join(contentRoot, 'notes', 'MyLevelDesignApproch', 'index.zh-cn.md');
+let challenge = null;
+if (noteSource && await exists(noteSource)) {
+  const frontMatter = (await fs.readFile(noteSource, 'utf8')).split(/^---\s*$/m)[1] || '';
+  if (/^password: "__fixit_prehashed__"\s*$/m.test(frontMatter)) {
+    challenge = {
+      hash: frontMatter.match(/^  xxhash: "([\da-f]{16})"\s*$/m)?.[1],
+      length: Number(frontMatter.match(/^  saltLength: (\d+)\s*$/m)?.[1]),
+      suffix: frontMatter.match(/^  digestSuffix: "([\da-f]{61})"\s*$/m)?.[1]
+    };
+  }
+}
 for (const file of files.filter(file => file.endsWith('.html'))) {
-  const html = (await fs.readFile(file, 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+  let html = (await fs.readFile(file, 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+  if (relative(file) === notePath && challenge) {
+    // This theme encodes the body in the DOM. Decode only in validation so the
+    // normal slider, asset, gallery, script and CSS checks all still apply.
+    const match = html.match(/<cipher-text\b([^>]*)>([A-Za-z0-9+/=]+)<\/cipher-text>/);
+    const shell = /<fixit-encryptor\b/.test(html) &&
+      /<input\b[^>]*\btype=(?:"password"|'password'|password)(?=[\s/>])/.test(html);
+    if (!shell || !challenge.hash || challenge.length !== 3 || !challenge.suffix ||
+        !match || attributes(match[1])['data-password'] !== challenge.hash ||
+        match[2].slice(3, 64) !== challenge.suffix) {
+      record('Level-design note: missing or malformed native password gate');
+    } else {
+      const encoded = match[2].slice(0, 3) + match[2].slice(64);
+      const decoded = Buffer.from(encoded, 'base64');
+      if (decoded.toString('base64') !== encoded) record('Level-design note: invalid native gate payload');
+      if (/<img-comparison-slider\b/i.test(html) || html.includes('当我需要设计一个全新的关卡时')) {
+        record('Level-design note: gated body appears in plaintext');
+      }
+      html = html.replace(match[0], '') + decoded.toString('utf8');
+    }
+  }
   const summary = { comparisons: 0, galleries: 0, compareImages: 0, scripts: [], styles: [] };
   for (const match of html.matchAll(tagPattern)) {
     const tag = match[1].toLowerCase();
